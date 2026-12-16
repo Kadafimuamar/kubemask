@@ -22,7 +22,7 @@ type Example struct {
 	Control  string
 	decode   func(string) string
 	summary  string
-	compact  string
+	compact  comparison
 }
 
 // Decode restores only complete aliases issued for this example. Unknown
@@ -136,11 +136,7 @@ func generate(original difference, id string) (Example, error) {
 	} else {
 		explanation += fmt.Sprintf("The control sets %d Pod labels for comparison only.", len(changed))
 	}
-	compact, err := encodeComparison(svc, pod)
-	if err != nil {
-		return Example{}, err
-	}
-	return Example{Mismatch: failure, Control: passing, decode: decoder(names), summary: explanation, compact: compact}, nil
+	return Example{Mismatch: failure, Control: passing, decode: decoder(names), summary: explanation, compact: compareLabels(svc, pod)}, nil
 }
 
 // Build from scratch. Never copy a manifest and try to find all the

@@ -111,6 +111,10 @@ func writePrivate(path string, data []byte) error {
 	if err != nil {
 		return errors.New("cannot create private output, choose a new file")
 	}
+	return writeAndClose(f, data)
+}
+
+func writeAndClose(f *os.File, data []byte) error {
 	_, writeErr := f.Write(data)
 	closeErr := f.Close()
 	if writeErr != nil || closeErr != nil {
@@ -119,20 +123,33 @@ func writePrivate(path string, data []byte) error {
 	return nil
 }
 
-func decodeReply(cmd *cobra.Command, in io.Reader, opts kubemask.Options, changes kubemask.Changes, path, reply string, usage bool) error {
-	invalid := errors.New("use the original private session file with owner-only permissions")
+var errSessionFile = errors.New("use the original private session file with owner-only permissions")
+
+func readSession(path string) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
-		return invalid
+		return nil, errSessionFile
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return invalid
+		return nil, errSessionFile
 	}
+	return readAndClose(f)
+}
+
+func readAndClose(f *os.File) ([]byte, error) {
 	data, readErr := io.ReadAll(io.LimitReader(f, 128))
 	closeErr := f.Close()
 	if readErr != nil || closeErr != nil {
-		return invalid
+		return nil, errSessionFile
+	}
+	return data, nil
+}
+
+func decodeReply(cmd *cobra.Command, in io.Reader, opts kubemask.Options, changes kubemask.Changes, path, reply string, usage bool) error {
+	data, err := readSession(path)
+	if err != nil {
+		return err
 	}
 	x, err := kubemask.ResumeChat(in, opts, changes, data)
 	if err != nil {

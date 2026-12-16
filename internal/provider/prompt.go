@@ -15,10 +15,14 @@ type Prompt struct {
 	full string
 }
 
+func fullPrompt(x kubemask.Example) Prompt {
+	full := prompt + x.Explanation() + "\nFirst snapshot:\n" + x.Mismatch + "\nControl snapshot:\n" + x.Control
+	return Prompt{text: full, full: full}
+}
+
 // BuildPrompt constructs only fictional comparison prompts.
 func BuildPrompt(x kubemask.Example, compact bool) (Prompt, error) {
-	full := prompt + x.Explanation() + "\nFirst snapshot:\n" + x.Mismatch + "\nControl snapshot:\n" + x.Control
-	p := Prompt{text: full, full: full}
+	p := fullPrompt(x)
 	if compact {
 		rows, err := x.Compact()
 		if err != nil {

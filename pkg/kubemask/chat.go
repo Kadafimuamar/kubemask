@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -21,7 +22,7 @@ type comparison struct {
 	Labels    [][3]*string `json:"labels"`
 }
 
-func encodeComparison(svc, pod resource) (string, error) {
+func compareLabels(svc, pod resource) comparison {
 	c := comparison{Namespace: svc.ns, Service: svc.name, Pod: pod.name}
 	for _, key := range slices.Sorted(maps.Keys(svc.fields)) {
 		want := svc.fields[key]
@@ -31,8 +32,7 @@ func encodeComparison(svc, pod resource) (string, error) {
 		}
 		c.Labels = append(c.Labels, row)
 	}
-	b, err := json.Marshal(c)
-	return string(b), err
+	return c
 }
 
 // Compact returns only verified selector evidence. Reconstruct both label
@@ -40,7 +40,8 @@ func encodeComparison(svc, pod resource) (string, error) {
 func (e Example) Compact() (string, error) {
 	invalid := errors.New("could not verify compact comparison")
 	var c comparison
-	if json.Unmarshal([]byte(e.compact), &c) != nil {
+	data, err := json.Marshal(e.compact)
+	if err != nil || json.Unmarshal(data, &c) != nil || len(c.Labels) == 0 {
 		return "", invalid
 	}
 	svc := resource{c.Service, c.Namespace, map[string]string{}}
@@ -66,10 +67,10 @@ func (e Example) Compact() (string, error) {
 	if !verified(e.Control, svc, pod) {
 		return "", invalid
 	}
-	return e.compact, nil
+	return string(data), nil
 }
 
-const version = "KMC1"
+const sessionVersion = "KMC1"
 
 // NewChat issues an opaque private session. Only a random key and a keyed
 // digest of the input and selection are saved, never the alias map.
@@ -81,32 +82,29 @@ func NewChat(r io.Reader, opts Options, policy Changes) (Example, []byte, error)
 
 // ResumeChat rebuilds the same aliases from the exact original input.
 func ResumeChat(r io.Reader, opts Options, policy Changes, data []byte) (Example, error) {
-	if len(data) != len(version)+32+sha256.Size || string(data[:len(version)]) != version {
+	if len(data) != len(sessionVersion)+32+sha256.Size || string(data[:len(sessionVersion)]) != sessionVersion {
 		return Example{}, errors.New("invalid local chat session")
 	}
-	x, _, err := session(r, opts, policy, data[len(version):len(version)+32], data[len(version)+32:])
+	x, _, err := session(r, opts, policy, data[len(sessionVersion):len(sessionVersion)+32], data[len(sessionVersion)+32:])
 	return x, err
 }
 
 func session(r io.Reader, opts Options, policy Changes, key, expected []byte) (Example, []byte, error) {
 	mac := hmac.New(sha256.New, key)
-	if err := json.NewEncoder(mac).Encode(struct {
-		Options
-		Changes
-	}{opts, policy}); err != nil {
-		return Example{}, nil, errors.New("invalid chat options")
-	}
+	// Quote each string so newlines and separators cannot move a field
+	// boundary. A hash.Hash accepts all writes without error.
+	_, _ = fmt.Fprintf(mac, "%q\n%q\n%d\n%t\n", opts.Service, opts.Pod, policy.MaxChanges, policy.IncludeMissing)
 	pair, err := choosePair(io.TeeReader(r, mac), opts, policy)
 	tag := mac.Sum(nil)
 	if expected != nil && !hmac.Equal(tag, expected) {
 		return Example{}, nil, errors.New("chat session does not match the input and selection options")
 	}
+	var x Example
+	if err == nil {
+		x, err = generate(pair, hex.EncodeToString(tag[:6]))
+	}
 	if err != nil {
 		return Example{}, nil, err
 	}
-	x, err := generate(pair, hex.EncodeToString(tag[:6]))
-	if err != nil {
-		return Example{}, nil, err
-	}
-	return x, append(append([]byte(version), key...), tag...), nil
+	return x, append(append([]byte(sessionVersion), key...), tag...), nil
 }

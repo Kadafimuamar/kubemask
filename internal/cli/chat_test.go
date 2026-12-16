@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/wonderg/kubemask/internal/provider"
+	"github.com/wonderg/kubemask/pkg/kubemask"
 )
 
 func TestManualChat(t *testing.T) {
@@ -180,4 +184,135 @@ func TestManualReplyUsage(t *testing.T) {
 		t.Fatal(err, out, stats)
 	}
 	checkPrivate(t, stats)
+}
+
+func TestChatFileErrors(t *testing.T) {
+	dir := t.TempDir()
+	key, missing, link := filepath.Join(dir, "key"), filepath.Join(dir, "absent"), filepath.Join(dir, "link")
+	p, _, err := execute(environment{}, "", "chat", sample, "--session", key, "--out", "-")
+	if err != nil || !strings.Contains(p, "kind: Service") {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(key, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"chat"}, {"chat", sample, "-f", sample}, {"chat", missing}, {"chat", "-"},
+		{"chat", sample, "--out", link}, {"chat", sample, "--session", link},
+		{"chat", sample, "--out", missing, "--session", missing},
+		{"decode", sample, "--session", key, "--reply", key}, {"decode", sample, "--session", key, "--reply", missing},
+		{"decode", sample, "--session", link}, {"decode", sample, "--session", dir},
+	} {
+		if out, stats, err := execute(environment{}, "invalid", args...); err == nil || out+stats != "" || strings.Contains(err.Error(), dir) {
+			t.Fatalf("%v: %q, %q, %v", args, out, stats, err)
+		}
+	}
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Fatal("created output for failed export")
+	}
+	if err := os.Chmod(key, 0000); err != nil {
+		t.Fatal(err)
+	}
+	if os.Geteuid() != 0 {
+		if out, _, err := execute(environment{}, "", "decode", sample, "--session", key); err == nil || out != "" || !strings.Contains(err.Error(), "owner-only") {
+			t.Fatal("unreadable session accepted", err)
+		}
+	}
+}
+
+type failingDiagnostics struct{ after int }
+
+func (w *failingDiagnostics) Write(b []byte) (int, error) {
+	if w.after == 0 {
+		return 0, io.ErrClosedPipe
+	}
+	w.after--
+	return len(b), nil
+}
+
+func TestFailedUsageOutput(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "key")
+	p, _, err := execute(environment{}, "", "chat", sample, "--session", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := regexp.MustCompile("service-[a-f0-9]+").FindString(p)
+	for _, tc := range []struct {
+		args    []string
+		allowed int
+	}{
+		{[]string{"chat", sample, "--usage"}, 0},
+		{[]string{"decode", sample, "--session", key, "--usage"}, 0},
+		{[]string{"ask", sample, "--provider", "ollama", "--model", "example", "--usage", "--send", "--yes"}, 0},
+		{[]string{"ask", sample, "--provider", "ollama", "--model", "example", "--usage", "--send", "--yes"}, 1},
+	} {
+		calls := 0
+		c := newCommand(environment{transport: roundTrip(func(*http.Request) (*http.Response, error) {
+			calls++
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"message":{"content":"OK"},"eval_count":2}`))}, nil
+		})})
+		c.SetArgs(tc.args)
+		c.SetIn(strings.NewReader(alias))
+		c.SetErr(&failingDiagnostics{after: tc.allowed})
+		var out strings.Builder
+		c.SetOut(&out)
+		if err := c.Execute(); !errors.Is(err, io.ErrClosedPipe) || out.Len() != 0 || calls != tc.allowed {
+			t.Fatal(tc.args, err, out.String(), calls)
+		}
+	}
+}
+
+func TestBudgetExactThreshold(t *testing.T) {
+	c := New()
+	if p, err := (promptOptions{compact: true}).build(c, kubemask.Example{}); err == nil || p.Text() != "" {
+		t.Fatal("invalid compact example accepted")
+	}
+	data, err := os.Open(sample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = data.Close() }()
+	x, err := kubemask.Reproduce(data, kubemask.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, short := range []bool{false, true} {
+		opts := promptOptions{compact: short}
+		p, err := opts.build(c, x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.budget = provider.Estimate(p.Text())
+		if exact, err := opts.build(c, x); err != nil || exact.Text() != p.Text() {
+			t.Fatal("exact budget rejected or truncated", err)
+		}
+		opts.budget--
+		if over, err := opts.build(c, x); err == nil || over.Text() != "" {
+			t.Fatal("over budget accepted")
+		}
+	}
+}
+
+func TestPrivateIOFailures(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ro, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeAndClose(ro, []byte("new")); err == nil || strings.Contains(err.Error(), path) {
+		t.Fatal("write error leaked or ignored", err)
+	}
+	wo, err := os.OpenFile(path, os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := readAndClose(wo); err == nil || len(data) != 0 || strings.Contains(err.Error(), path) {
+		t.Fatal("read error leaked or ignored", err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "original" {
+		t.Fatal("changed session")
+	}
 }

@@ -36,11 +36,7 @@ func (r Request) Preview() string { return r.endpoint + "\n" + string(r.body) }
 
 // Prepare builds a previewable request without reading credentials or starting a client.
 func Prepare(name, model string, example kubemask.Example) (Request, error) {
-	p, err := BuildPrompt(example, false)
-	if err != nil {
-		return Request{}, err
-	}
-	return p.Prepare(name, model)
+	return fullPrompt(example).Prepare(name, model)
 }
 
 // Prepare wraps the exact previewed prompt for an API or CLI.
