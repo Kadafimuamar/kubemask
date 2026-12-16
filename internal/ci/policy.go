@@ -28,8 +28,10 @@ func policy() (map[string]pin, string, error) {
 	if err := readJSON(exec.Command("go", "mod", "edit", "-json"), &mod); err != nil {
 		return nil, "", err
 	}
-	if _, err := os.Lstat("vendor"); !errors.Is(err, os.ErrNotExist) {
-		return nil, "", errors.New("cannot rule out unexpected vendored code")
+	if _, err := os.Lstat("vendor"); err == nil {
+		return nil, "", errors.New("unexpected vendored code")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, "", err
 	}
 	data, err := os.ReadFile("scripts/sources.json")
 	if err != nil {

@@ -28,6 +28,30 @@ func must(t *testing.T, err error) {
 	}
 }
 
+func TestPolicyFromCheckout(t *testing.T) {
+	// Exercise go mod edit and the on-disk policy without fetching any modules.
+	t.Chdir(t.TempDir())
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOPROXY", "off")
+	must(t, os.Mkdir("scripts", 0o700))
+	for path, content := range map[string]string{
+		"go.mod":               "module example.com/fixture\n\ngo 1.24.0\n\nrequire " + module + " v1.0.0 // indirect\n",
+		"go.sum":               module + " v1.0.0 sum\n" + module + " v1.0.0/go.mod mod\n",
+		"scripts/sources.json": `{"` + module + `":{"version":"v1.0.0","commit":"` + revision + `"}}`,
+	} {
+		must(t, os.WriteFile(path, []byte(content), 0o600))
+	}
+	pins, toolchain, err := policy()
+	must(t, err)
+	if len(pins) != 1 || pins[module] != testPin() || toolchain != "go1.24.0" {
+		t.Fatalf("unexpected pins or toolchain: %v %s", pins, toolchain)
+	}
+	must(t, os.Mkdir("vendor", 0o700))
+	if err := run([]string{"verify-dist", "dist", "1.0.0"}); err == nil || !strings.Contains(err.Error(), "vendored code") {
+		t.Fatalf("expected vendor rejection before inspecting binaries, got %v", err)
+	}
+}
+
 func TestPolicy(t *testing.T) {
 	const sums = module + " v1.0.0 sum\n" + module + " v1.0.0/go.mod mod\n"
 	for _, tc := range []struct {
