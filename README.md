@@ -14,6 +14,7 @@ KubeMask works offline by default. You can try it without a cluster, kubeconfig 
 
 [![CI](https://github.com/wonderg/kubemask/actions/workflows/ci.yml/badge.svg)](https://github.com/wonderg/kubemask/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/wonderg/kubemask/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/wonderg/kubemask/actions/workflows/github-code-scanning/codeql)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/wonderg/kubemask?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/wonderg/kubemask)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18270/badge)](https://www.bestpractices.dev/projects/18270)
 
 [![Help wanted](https://img.shields.io/github/issues/wonderg/kubemask/help%20wanted?label=help%20wanted&color=008672)](https://github.com/wonderg/kubemask/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
