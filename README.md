@@ -417,6 +417,12 @@ To inspect a Service, call `kubemask.Inspect(reader, "namespace/service")`. If t
 
 To allow missing labels and up to two changes, specify the Pod in `options`. Call `ReproduceWith(reader, options, Changes{IncludeMissing: true, MaxChanges: 2})`.
 
+## Report a bug or request a feature
+
+[Search existing issues](https://github.com/wonderg/kubemask/issues) or [open an issue](https://github.com/wonderg/kubemask/issues/new). For a bug, include the KubeMask version, the command you ran with fictional data, what you expected and what happened. For a feature request, describe the task you want to complete.
+
+Keep real manifests, session files and decoded answers private. [Report security concerns privately](SECURITY.md#reporting-a-problem). To contribute a fix, see the [contributor guide](CONTRIBUTING.md).
+
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Privacy and security](SECURITY.md) · [Apache 2.0](LICENSE)
 
 ⭐ If KubeMask helps you keep production data private, consider giving it a star. It helps other developers discover the project.

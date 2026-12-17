@@ -6,6 +6,8 @@
 
 ### Added
 
+- The [feedback guide](README.md#report-a-bug-or-request-a-feature) explains what to include in public issues and where to send sensitive reports. [#89](https://github.com/wonderg/kubemask/issues/89)
+- [Review guidance](CONTRIBUTING.md#requesting-a-review) explains how to request independent review and identify the three pull request checks. [#84](https://github.com/wonderg/kubemask/issues/84) · [#85](https://github.com/wonderg/kubemask/issues/85)
 - GitHub Actions publishes the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/wonderg/kubemask) on pushes to `main` and weekly. Only the Scorecard job requests an identity token for publication.
 - Contributors can read a short [test policy](CONTRIBUTING.md#test-policy) in CONTRIBUTING.md: when bug fixes and new behavior need regression tests, how to justify a case where an automated test is impractical, and how to run the offline session help checks. [#87](https://github.com/wonderg/kubemask/issues/87)
 
