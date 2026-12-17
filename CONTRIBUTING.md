@@ -10,6 +10,8 @@ Coding agents should follow [AGENTS.md](https://github.com/wonderg/kubemask/blob
 
 ## Local checks
 
+See the [test policy](#test-policy) for when a change needs a regression test.
+
 ```sh
 gofmt -w cmd internal pkg
 go mod tidy -diff
@@ -20,6 +22,22 @@ go build -o kubemask ./cmd/kubemask
 ```
 
 Tests use local fixtures and stub HTTP transports and temporary stand-ins for the Codex and Claude Code executables. No provider credentials or running cluster are needed.
+
+### Test policy
+
+- **Bug fixes:** add a regression test that fails without the fix and passes with it, so the bug cannot quietly return.
+- **New behavior:** add tests for the new behavior, including its failure and boundary cases, in the same PR.
+- **Documentation-only changes:** no new test is needed when behavior is unchanged; instead, verify the documented commands and links still work as written.
+
+Keep every test independent of real clusters, cloud accounts and hosted models: use fictional fixtures, stub transports and temporary stand-ins, as the existing tests do.
+
+When an automated test is genuinely impractical — for example, the change only affects an interactive terminal rendering that cannot be captured deterministically — say so in the PR description, explain why, and describe the manual check you ran instead (the exact command, the fictional input and the observed result). A maintainer can then judge whether the justification holds; silently omitting a test is not enough.
+
+As a concrete offline example, the session help checks in `internal/cli/help_test.go` (`TestPromptFlagHelp`) assert that `decode --help` marks `--session` as required, without any cluster, account or model. Run just that test from the repository root with:
+
+```sh
+go test -count=1 -run '^TestPromptFlagHelp$' -v ./internal/cli
+```
 
 Run `go test -count=1 -run '^TestSyntheticRollout' ./internal/cli` to check a selector change, denied reads and prompt privacy. A temporary `kubectl` returns fictional objects from `internal/cli/testdata/rollout.json` and 250 generated Pods. Use invented data for new cases. Keep cluster exports out of fixtures, even after redaction.
 

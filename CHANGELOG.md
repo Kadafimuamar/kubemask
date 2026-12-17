@@ -7,6 +7,7 @@
 ### Added
 
 - GitHub Actions publishes the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/wonderg/kubemask) on pushes to `main` and weekly. Only the Scorecard job requests an identity token for publication.
+- Contributors can read a short [test policy](CONTRIBUTING.md#test-policy) in CONTRIBUTING.md: when bug fixes and new behavior need regression tests, how to justify a case where an automated test is impractical, and how to run the offline session help checks. [#87](https://github.com/wonderg/kubemask/issues/87)
 
 ## [v0.6.1](https://github.com/wonderg/kubemask/releases/tag/v0.6.1) — 2026-12-17
 
